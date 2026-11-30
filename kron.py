@@ -102,6 +102,23 @@ def _get_time_since(datestring: str) -> str:
         return f"{seconds}s"
 
 
+def _get_age(api_dict: dict) -> str:
+    """
+    Return the age of a job or pod as a human-readable string.
+
+    Jobs and pods that have not started yet (e.g. unscheduled pods or suspended
+    jobs) have no status.startTime, so fall back to metadata.creationTimestamp.
+
+    Args:
+        api_dict (dict): A dict representation of a job or pod.
+
+    Returns:
+        str: A human-readable time difference string.
+    """
+    start_time = api_dict.get("status", {}).get("startTime")
+    return _get_time_since(start_time or api_dict["metadata"]["creationTimestamp"])
+
+
 def _has_label(api_object: object, k: str, v: str) -> bool:
     """
     Return True if a label is present with the specified key and value.
@@ -229,7 +246,7 @@ def get_jobs(namespace: str, cronjob_name: str) -> List[dict]:
         ]
 
         for job in filtered_jobs:
-            job["status"]["age"] = _get_time_since(job["status"]["startTime"])
+            job.setdefault("status", {})["age"] = _get_age(job)
 
         return filtered_jobs
 
@@ -267,7 +284,7 @@ def get_pods(namespace: str, job_name: str = None) -> List[dict]:
         ]
 
         for pod in filtered_pods:
-            pod["status"]["age"] = _get_time_since(pod["status"]["startTime"])
+            pod.setdefault("status", {})["age"] = _get_age(pod)
 
         return filtered_pods
 
