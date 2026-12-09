@@ -332,8 +332,9 @@ def trigger_cronjob(namespace: str, cronjob_name: str) -> dict:
             f"{cronjob.metadata.name[:16]}-manual-{date_stamp}"[:63]
         )
 
-        # Set labels to identify jobs created by kronic
+        # Keep the template's labels and add labels to identify jobs created by kronic
         job_template.metadata.labels = {
+            **(job_template.metadata.labels or {}),
             "kronic.mshade.org/manually-triggered": "true",
             "kronic.mshade.org/created-from": cronjob_name,
         }
