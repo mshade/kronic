@@ -107,3 +107,43 @@ def test_namespace_filter_allows_access(namespace: str = "test"):
 
     result = to_be_decorated(namespace)
     assert result is True
+
+
+def _trigger(monkeypatch, cronjob):
+    """Run trigger_cronjob against a fake API and return the Job it would create"""
+    created = {}
+
+    def create_namespaced_job(body, namespace):
+        created["job"] = body
+        return body
+
+    monkeypatch.setattr(config, "ALLOW_NAMESPACES", "")
+    monkeypatch.setattr(
+        kron.batch, "read_namespaced_cron_job", lambda name, namespace: cronjob
+    )
+    monkeypatch.setattr(kron.batch, "create_namespaced_job", create_namespaced_job)
+
+    kron.trigger_cronjob("test", cronjob.metadata.name)
+    return created["job"]
+
+
+def test_trigger_cronjob_keeps_job_template_labels(monkeypatch):
+    job = _trigger(monkeypatch, objects.create_cronjob())
+
+    assert job.metadata.labels == {
+        "app": "test",
+        "kronic.mshade.org/manually-triggered": "true",
+        "kronic.mshade.org/created-from": "test",
+    }
+
+
+def test_trigger_cronjob_without_job_template_labels(monkeypatch):
+    cronjob = objects.create_cronjob()
+    cronjob.spec.job_template.metadata.labels = None
+
+    job = _trigger(monkeypatch, cronjob)
+
+    assert job.metadata.labels == {
+        "kronic.mshade.org/manually-triggered": "true",
+        "kronic.mshade.org/created-from": "test",
+    }
